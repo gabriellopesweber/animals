@@ -1,10 +1,12 @@
 /**
  * Fonte de verdade da experiência: um objeto por animal, na ordem do scroll.
- * Acrescentar um animal é acrescentar um objeto aqui e o .glb em public/models/.
+ * Acrescentar um animal é acrescentar um objeto aqui e a entrada correspondente
+ * em scripts/models.manifest.mjs.
  *
- * `scale`, `offsetY` e `rotationY` existem porque os modelos do Quaternius não
- * vêm normalizados — escala e orientação frontal variam de um para outro.
- * Ajuste no dado, não no código da cena.
+ * Não há escala nem câmera por animal: `modelFit` enquadra todo mundo na mesma
+ * altura a partir da caixa delimitadora do .glb. O que se ajusta à mão é só o
+ * que é decisão de direção — quanto o bicho impõe (`presence`), se ele flutua
+ * (`lift`) e para onde olha (`rotationY`).
  */
 export const animals = [
   {
@@ -18,11 +20,8 @@ export const animals = [
       'Salta em arco e mergulha de cabeça para capturar o que só escutou.',
     ],
     model: 'models/fox.glb',
-    scale: 1,
-    offsetY: 0,
+    presence: 0.85,
     rotationY: -0.5,
-    clips: { idle: ['Idle', 'Idle_2'], move: ['Gallop', 'Run', 'Walk'] },
-    camera: { position: [0, 1.5, 5], lookAt: [0, 0.7, 0] },
     palette: { bg: '#1d2b23', light: '#ffd9a0', accent: '#e8743b' },
   },
   {
@@ -36,11 +35,8 @@ export const animals = [
       'Uma alcateia quase sempre é só uma família: um casal e seus filhotes.',
     ],
     model: 'models/wolf.glb',
-    scale: 1,
-    offsetY: 0,
+    presence: 0.95,
     rotationY: -0.5,
-    clips: { idle: ['Idle', 'Idle_2'], move: ['Gallop', 'Run', 'Walk'] },
-    camera: { position: [0, 1.6, 5.4], lookAt: [0, 0.8, 0] },
     palette: { bg: '#1b2430', light: '#cfe0ff', accent: '#8fa6bf' },
   },
   {
@@ -54,11 +50,8 @@ export const animals = [
       'É o tecido de crescimento mais rápido entre todos os mamíferos.',
     ],
     model: 'models/stag.glb',
-    scale: 1,
-    offsetY: 0,
+    presence: 1.05,
     rotationY: -0.5,
-    clips: { idle: ['Idle', 'Idle_2'], move: ['Gallop', 'Run', 'Walk'] },
-    camera: { position: [0, 1.8, 6], lookAt: [0, 1, 0] },
     palette: { bg: '#2b3320', light: '#ffe9b8', accent: '#b98a4e' },
   },
   {
@@ -72,11 +65,8 @@ export const animals = [
       'Enxerga quase 350° ao redor sem virar a cabeça.',
     ],
     model: 'models/horse.glb',
-    scale: 1,
-    offsetY: 0,
+    presence: 1.1,
     rotationY: -0.5,
-    clips: { idle: ['Idle', 'Idle_2'], move: ['Gallop', 'Run', 'Walk'] },
-    camera: { position: [0, 1.9, 6.4], lookAt: [0, 1.1, 0] },
     palette: { bg: '#3a3324', light: '#ffdfa1', accent: '#d9a441' },
   },
   {
@@ -90,35 +80,30 @@ export const animals = [
       'O rebanho inteiro usa um único monte de esterco, sempre no mesmo lugar.',
     ],
     model: 'models/alpaca.glb',
-    scale: 1,
-    offsetY: 0,
+    presence: 1,
     rotationY: -0.5,
-    clips: { idle: ['Idle', 'Idle_2'], move: ['Gallop', 'Run', 'Walk'] },
-    camera: { position: [0, 1.7, 5.6], lookAt: [0, 0.9, 0] },
     palette: { bg: '#3d4258', light: '#e5c9a8', accent: '#c9a227' },
   },
   {
     id: 'shark',
-    name: 'Tubarão-branco',
-    scientificName: 'Carcharodon carcharias',
+    name: 'Tubarão',
+    scientificName: 'Carcharhinus',
     habitat: 'Oceanos temperados',
     chapter: 'Oceano',
     facts: [
       'Sente campos elétricos de um bilionésimo de volt pelas ampolas de Lorenzini.',
-      'Aquece o próprio corpo até 14 °C acima da água ao redor.',
+      'Precisa nadar para respirar: parar é deixar de passar água pelas guelras.',
     ],
     model: 'models/shark.glb',
-    scale: 1,
-    offsetY: 0.6,
+    presence: 1.1,
+    lift: 0.7,
     rotationY: -0.5,
-    clips: { idle: ['Swim', 'Idle'], move: ['Fast_Swim', 'Swim', 'Attack'] },
-    camera: { position: [0, 1.4, 6.2], lookAt: [0, 0.9, 0] },
     palette: { bg: '#0b2233', light: '#9fd8ff', accent: '#3f7fa6' },
   },
   {
     id: 'dolphin',
-    name: 'Golfinho-nariz-de-garrafa',
-    scientificName: 'Tursiops truncatus',
+    name: 'Golfinho',
+    scientificName: 'Delphinus delphis',
     habitat: 'Mares costeiros',
     chapter: 'Oceano',
     facts: [
@@ -126,11 +111,9 @@ export const animals = [
       'Cada indivíduo inventa um assobio-assinatura — o equivalente a um nome próprio.',
     ],
     model: 'models/dolphin.glb',
-    scale: 1,
-    offsetY: 0.6,
+    presence: 1,
+    lift: 0.8,
     rotationY: -0.5,
-    clips: { idle: ['Swim', 'Idle'], move: ['Fast_Swim', 'Swim'] },
-    camera: { position: [0, 1.4, 5.8], lookAt: [0, 0.9, 0] },
     palette: { bg: '#0d3a4d', light: '#b8ecff', accent: '#4fc3d9' },
   },
   {
@@ -144,11 +127,8 @@ export const animals = [
       'Na adolescência ganhava perto de 2 kg por dia.',
     ],
     model: 'models/trex.glb',
-    scale: 1,
-    offsetY: 0,
+    presence: 1.3,
     rotationY: -0.5,
-    clips: { idle: ['Idle', 'Idle_2'], move: ['Run', 'Walk', 'Attack'] },
-    camera: { position: [0, 2.4, 8], lookAt: [0, 1.6, 0] },
     palette: { bg: '#2e1d1a', light: '#ffb27a', accent: '#c1440e' },
   },
 ]

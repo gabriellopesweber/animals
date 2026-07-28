@@ -1,8 +1,12 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { animals } from '@/data/animals'
 
 import { describe, expect, it } from 'vitest'
 
 const HEX = /^#[0-9a-f]{6}$/i
+const each = animals.map((animal) => [animal.id, animal])
 
 describe('animals data', () => {
   it('has more than one animal, otherwise there is nothing to scroll through', () => {
@@ -15,7 +19,14 @@ describe('animals data', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it.each(animals.map((animal) => [animal.id, animal]))('%s is fully described', (_id, animal) => {
+  it('keeps each chapter contiguous, so the journey never doubles back', () => {
+    const chapters = animals.map((animal) => animal.chapter)
+    const firstSeen = chapters.map((chapter) => chapters.indexOf(chapter))
+
+    expect(firstSeen).toEqual([...firstSeen].sort((a, b) => a - b))
+  })
+
+  it.each(each)('%s is fully described', (_id, animal) => {
     expect(animal.name).toBeTruthy()
     expect(animal.scientificName).toBeTruthy()
     expect(animal.habitat).toBeTruthy()
@@ -23,25 +34,27 @@ describe('animals data', () => {
     expect(animal.facts.length).toBeGreaterThan(0)
   })
 
-  it.each(animals.map((animal) => [animal.id, animal]))('%s points at a relative model path', (_id, animal) => {
+  it.each(each)('%s points at a relative model path', (_id, animal) => {
     expect(animal.model).toMatch(/^models\/.+\.glb$/)
     expect(animal.model.startsWith('/')).toBe(false)
   })
 
-  it.each(animals.map((animal) => [animal.id, animal]))('%s has a usable palette', (_id, animal) => {
+  it.each(each)('%s has a usable palette', (_id, animal) => {
     expect(animal.palette.bg).toMatch(HEX)
     expect(animal.palette.light).toMatch(HEX)
     expect(animal.palette.accent).toMatch(HEX)
   })
 
-  it.each(animals.map((animal) => [animal.id, animal]))('%s declares clip candidates', (_id, animal) => {
-    expect(animal.clips.idle.length).toBeGreaterThan(0)
-    expect(animal.clips.move.length).toBeGreaterThan(0)
+  it.each(each)('%s stays within a sane presence range', (_id, animal) => {
+    expect(animal.presence).toBeGreaterThan(0.5)
+    expect(animal.presence).toBeLessThan(2)
   })
+})
 
-  it.each(animals.map((animal) => [animal.id, animal]))('%s places the camera', (_id, animal) => {
-    expect(animal.camera.position).toHaveLength(3)
-    expect(animal.camera.lookAt).toHaveLength(3)
-    expect(animal.scale).toBeGreaterThan(0)
+describe('animals data against the shipped models', () => {
+  const files = new Set(readdirSync(join(process.cwd(), 'public', 'models')))
+
+  it.each(each)('%s has its .glb in public/models', (_id, animal) => {
+    expect(files).toContain(animal.model.replace('models/', ''))
   })
 })
