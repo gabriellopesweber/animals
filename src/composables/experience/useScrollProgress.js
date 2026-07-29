@@ -41,9 +41,11 @@ export const useScrollProgress = ({ count }) => {
   }
 
   const goTo = (target) => {
+    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
     globalThis.scrollTo({
       top: Math.max(target, 0) * sectionHeight,
-      behavior: 'smooth',
+      behavior: reduced ? 'instant' : 'smooth',
     })
   }
 

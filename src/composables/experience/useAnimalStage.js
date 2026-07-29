@@ -2,7 +2,7 @@ import { AnimationMixer, Box3, Color, Group, Vector3 } from 'three'
 
 import { pickClip } from '@/utils/clips'
 import { easeInOutCubic } from '@/utils/easing'
-import { modelFit } from '@/utils/fitModel'
+import { cameraDistance, cameraLookY, modelFit } from '@/utils/fitModel'
 import { clamp, damp, lerp } from '@/utils/stageMath'
 
 const IDLE = ['Idle']
@@ -14,7 +14,6 @@ const DEPTH = 2.2
 const EXIT_TURN = 0.9
 const SMALL = 0.55
 
-const CAMERA = { x: 0, y: 1.4, z: 6.2, lookY: 1.15 }
 const DOLLY = 0.65
 const PARALLAX = 0.35
 
@@ -22,7 +21,7 @@ const PARALLAX = 0.35
 const bell = (t) => Math.sin(t * Math.PI)
 
 const WHITE = new Color('#ffffff')
-const DAYLIGHT = 0.78
+const DAYLIGHT = 0.48
 
 /**
  * A paleta de cada animal é noturna. Em vez de manter duas paletas por animal,
@@ -198,12 +197,17 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
     const open = bell(eased)
     const drift = reducedMotion?.value ? 0 : PARALLAX
 
+    // Recalculado a cada quadro porque depende da proporção da janela, que muda
+    // ao girar o celular ou redimensionar a aba. São duas tangentes.
+    const distance = cameraDistance({ fov: camera.fov, aspect: camera.aspect })
+    const lookY = cameraLookY(camera.aspect)
+
     camera.position.set(
-      CAMERA.x + pointerX * drift,
-      CAMERA.y - pointerY * drift * 0.5 + open * 0.2,
-      CAMERA.z + open * DOLLY,
+      pointerX * drift,
+      lookY + 0.25 - pointerY * drift * 0.5 + open * 0.2,
+      distance + open * DOLLY,
     )
-    camera.lookAt(target.set(0, CAMERA.lookY, 0))
+    camera.lookAt(target.set(0, lookY, 0))
 
     const mood = isDark?.value === false ? 'day' : 'night'
     const blend = settled ? 0 : eased
