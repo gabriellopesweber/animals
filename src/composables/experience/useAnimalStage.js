@@ -1,24 +1,34 @@
 import { AnimationMixer, Box3, Color, Group, Vector3 } from 'three'
 
+import { atHome, openness, passBaton, spreadFor } from '@/utils/choreography'
 import { pickClip } from '@/utils/clips'
-import { easeInOutCubic } from '@/utils/easing'
 import { cameraDistance, cameraLookY, modelFit } from '@/utils/fitModel'
 import { clamp, damp, lerp } from '@/utils/stageMath'
 
 const IDLE = ['Idle']
 const MOVE = ['Move', 'Gallop', 'Run', 'Walk', 'Swim']
 
-/** Coreografia: de onde o próximo animal chega e para onde o atual vai. */
-const ENTRY_X = 3.1
-const DEPTH = 2.2
-const EXIT_TURN = 0.9
-const SMALL = 0.55
-
 const DOLLY = 0.65
 const PARALLAX = 0.35
 
-/** 0 nas pontas, 1 no meio — o quanto a transição está "aberta". */
-const bell = (t) => Math.sin(t * Math.PI)
+/**
+ * A que velocidade, em unidades por segundo, a passada do clipe bate com o
+ * deslocamento real. Abaixo disso o bicho patina, acima ele corre em câmera
+ * lenta — daí ajustar o `timeScale` em vez de deixar o clipe em 1.
+ */
+const STRIDE_SPEED = 2.6
+const STRIDE_RANGE = { min: 0.35, max: 2.4 }
+
+/**
+ * A névoa fecha durante a passagem: quem sai some na bruma em vez de virar
+ * fantasma translúcido.
+ *
+ * Os valores são **deslocamentos em relação à distância da câmera**, não
+ * absolutos. A câmera recua muito em telas estreitas — em retrato ela fica a
+ * ~17 unidades contra ~6 no desktop —, e com limites fixos a névoa ou engolia
+ * a cena inteira ou não fazia nada.
+ */
+const FOG = { rest: { near: 1, far: 16 }, passing: { near: -1, far: 7 } }
 
 const WHITE = new Color('#ffffff')
 const DAYLIGHT = 0.48
@@ -72,12 +82,11 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
     pointerY = (event.clientY / globalThis.innerHeight) * 2 - 1
   }
 
-  const place = (actor, { offset, turn, scale, opacity, moving }) => {
+  const place = (actor, { x, z, turn, scale, opacity, moving }, delta) => {
     if (!actor) return
 
     actor.pivot.visible = opacity > 0.01
-    actor.pivot.position.x = offset * ENTRY_X
-    actor.pivot.position.z = -Math.abs(offset) * DEPTH
+    actor.pivot.position.set(x, 0, z)
     actor.pivot.rotation.y = actor.animal.rotationY + turn
     actor.pivot.scale.setScalar(scale)
 
@@ -85,6 +94,17 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
 
     actor.idle?.setEffectiveWeight(actor.move ? 1 - moving : 1)
     actor.move?.setEffectiveWeight(moving)
+
+    // Casa a passada com o deslocamento real. Sem isto o clipe roda sempre à
+    // mesma velocidade e as patas patinam no chão quando a rolagem é lenta —
+    // é o detalhe que denuncia animação de brinquedo.
+    if (actor.move && delta > 0) {
+      const travelled = Math.hypot(x - actor.previous.x, z - actor.previous.z)
+      const speed = travelled / delta
+      actor.move.timeScale = clamp(speed / STRIDE_SPEED, STRIDE_RANGE.min, STRIDE_RANGE.max)
+    }
+
+    actor.previous.set(x, 0, z)
   }
 
   const build = (models) => {
@@ -147,13 +167,14 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
         idle: play(idleClip),
         move: moveClip === idleClip ? null : play(moveClip),
         materials: [...materials],
+        previous: new Vector3(),
         palette: { bg: moods(animal.palette.bg), light: moods(animal.palette.light) },
       })
     })
 
     if (!reducedMotion?.value) globalThis.addEventListener('pointermove', onPointerMove, { passive: true })
 
-    place(actors[0], { offset: 0, turn: 0, scale: 1, opacity: 1, moving: 0 })
+    place(actors[0], atHome(), 0)
   }
 
   const sync = ({ from, t }, delta, elapsed) => {
@@ -164,7 +185,7 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
     displayRaw = reducedMotion?.value ? raw : damp(displayRaw, raw, 9, delta)
 
     const base = clamp(Math.floor(displayRaw), 0, last)
-    const eased = easeInOutCubic(clamp(displayRaw - base, 0, 1))
+    const local = clamp(displayRaw - base, 0, 1)
     const outgoing = actors[base]
     const incoming = actors[Math.min(base + 1, last)]
     const settled = outgoing === incoming
@@ -174,26 +195,15 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
     })
 
     if (settled) {
-      place(outgoing, { offset: 0, turn: 0, scale: 1, opacity: 1, moving: 0 })
+      place(outgoing, atHome(), delta)
     } else {
-      place(outgoing, {
-        offset: -eased,
-        turn: -EXIT_TURN * eased,
-        scale: lerp(1, SMALL, eased),
-        opacity: clamp(1 - eased * 1.35, 0, 1),
-        moving: eased,
-      })
-      place(incoming, {
-        offset: 1 - eased,
-        turn: EXIT_TURN * (1 - eased),
-        scale: lerp(SMALL, 1, eased),
-        opacity: clamp(eased * 1.35 - 0.35, 0, 1),
-        moving: 1 - eased,
-      })
+      const { leaving, arriving } = passBaton(local, spreadFor(camera.aspect))
+      place(outgoing, leaving, delta)
+      place(incoming, arriving, delta)
     }
 
     if (!reducedMotion?.value) {
-      const focus = settled ? outgoing : (eased < 0.5 ? outgoing : incoming)
+      const focus = settled ? outgoing : (local < 0.5 ? outgoing : incoming)
       if (focus) {
         focus.pivot.position.y = Math.sin(elapsed * 1.1) * 0.035
         focus.pivot.rotation.y += Math.sin(elapsed * 0.35) * 0.06
@@ -202,7 +212,7 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
 
     actors.forEach((actor) => actor.mixer.update(delta))
 
-    const open = bell(eased)
+    const open = settled ? 0 : openness(local)
     const drift = reducedMotion?.value ? 0 : PARALLAX
 
     // Recalculado a cada quadro porque depende da proporção da janela, que muda
@@ -218,12 +228,14 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
     camera.lookAt(target.set(0, lookY, 0))
 
     const mood = isDark?.value === false ? 'day' : 'night'
-    const blend = settled ? 0 : eased
+    const blend = settled ? 0 : local
     background.lerpColors(outgoing.palette.bg[mood], incoming.palette.bg[mood], blend)
     keyColor.lerpColors(outgoing.palette.light[mood], incoming.palette.light[mood], blend)
 
     scene.background.copy(background)
     scene.fog.color.copy(background)
+    scene.fog.near = Math.max(distance + lerp(FOG.rest.near, FOG.passing.near, open), 0.1)
+    scene.fog.far = distance + lerp(FOG.rest.far, FOG.passing.far, open)
     lights.key.color.copy(keyColor)
     lights.hemisphere.color.copy(keyColor)
     lights.hemisphere.groundColor.copy(background)
