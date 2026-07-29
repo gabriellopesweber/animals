@@ -5,34 +5,86 @@
 
 ## O que este projeto é
 
-**Boilerplate distribuído**: ponto de partida para aplicações Vue 3 + Vuetify 3, clonado (não instalado como pacote) para virar outro projeto. Não é produto — não tem domínio, backend nem regra de negócio, e isso é intencional.
+Site de **página única** que exibe animais 3D num canvas fixo em tela cheia. Rolar a página troca o animal: o atual sai de cena enquanto o próximo entra, com câmera, luzes e cor de fundo interpolando. O percurso atravessa quatro capítulos — floresta, campo, oceano, pré-história.
 
-Consequências para quem trabalha aqui:
+Não é aplicação de negócio: **não há backend, autenticação, formulário nem CRUD**. Consequências para quem trabalha aqui:
 
-- **Não adicione funcionalidade de exemplo.** O que entra no kit é infraestrutura que todo projeto derivado vai querer (config, plugin, padrão de pasta). View de demonstração já existe (`HomeView`) e basta uma.
-- **Catálogos vazios não são catálogo desatualizado.** `catalog-ui.md` está vazio porque não há componente reutilizável — o kit entrega a estrutura, o projeto derivado preenche.
-- **Adoção do vue-claude-rules em modo `--dist`** (`init --dist`): nenhuma `devDependency` `github:` entra no `package.json`, os scripts `rules:*` chamam `npx` com a tag fixada. Justificativa: quem clona o kit não pode ter o `pnpm install` amarrado a um repositório de terceiro. Ao empacotar uma entrega, `pnpm rules:dist` gera o `.claude/` autocontido.
+- **O scroll é o eixo do tempo da animação**, não um mecanismo de paginação. Tudo é contínuo em função da posição, nunca ligado/desligado por seção.
+- **Performance por quadro é requisito, não otimização.** O que roda no loop de render não pode passar pela reatividade do Vue.
+- Não existem `src/services/`, `src/repositories/`, `src/stores/` nem `src/locales/` — e a ausência é deliberada.
 
-## Ao derivar um projeto deste kit
+## Stack
 
-O `.claude/` vem junto no clone e **fica desatualizado no minuto seguinte** — o profile foi detectado para o kit vazio, não para o que você vai construir. Faça isto antes de escrever a primeira feature:
+| Camada | Escolha |
+|---|---|
+| UI | Vue 3 `<script setup>` + Vuetify 4 (auto-import via `vite-plugin-vuetify`) |
+| 3D | Three.js `^0.185`, `GLTFLoader` + `AnimationMixer` |
+| Build | Vite 6, `base: '/animals/'` |
+| Testes | Vitest (env `node`, `globals: false`) |
+| Ícones | `@mdi/js` (SVG) com o iconset `mdi-svg` — sem webfont |
 
-1. **Renomeie o projeto** — `name` no `package.json`, título do `CLAUDE.md`, `<title>` do `index.html`, `README.md`.
-2. **Redetecte o profile.** `claudeRules.profile` está em `minimal`, que carrega só 4 regras. Assim que entrar pinia, axios, vue-i18n ou vitest, isso passa a ser mentira: rode `npx -y github:gabriellopesweber/vue-claude-rules init --force` para redetectar (ou troque o profile à mão) e depois `pnpm rules:sync`. Confira o que sincronizou com `ls .claude/rules/shared/` — a tabela do `CLAUDE.md` não pode apontar para arquivo ausente.
-3. **Decida se o derivado também é distribuído.** Se **não** for (aplicação interna, produto), a adoção normal é melhor — `pnpm add -D github:gabriellopesweber/vue-claude-rules` e os scripts `rules:*` sem `npx`, com a versão travada no lockfile. E remova o `rules:dist`, que só serve para empacotar entrega.
-4. **Esvazie o que é placeholder do kit** — `HomeView.vue`, o favicon `cog-outline.svg`.
-5. **Resolva a fonte:** ou carregue a Poppins no `index.html`, ou tire `fonts` do tema (ver "Defaults de componentes" abaixo).
-6. **Reescreva este arquivo e o `catalog-ui.md`.** São inventário do kit vazio; herdados sem revisão, descrevem um projeto que não é o seu. Comece por "O que este projeto é" — é o que justifica toda divergência das regras compartilhadas.
+**Sem vue-router** — é uma página só; uma rota não paga a dependência, e sem router o GitHub Pages dispensa fallback de 404.
+**Sem Pinia** — a única preferência global é o tema, e `useAppTheme` encapsula o `localStorage` (ver `shared/scaffold.md`).
+
+## Estrutura
+
+| Caminho | Papel |
+|---|---|
+| `src/data/animals.js` | **Fonte de verdade**: um objeto por animal, na ordem do scroll |
+| `src/utils/` | Matemática pura de scroll, easing, enquadramento e clipes — é o que os testes cobrem |
+| `src/composables/core/` | `useAppTheme`, `useReducedMotion` |
+| `src/composables/experience/` | Orquestrador + filiações da experiência 3D |
+| `src/components/experience/` | Intro, legenda, navegação, dica, fallback |
+| `src/views/HomeView.vue` | Compõe a experiência; sem lógica própria |
+| `scripts/` | Pipeline de assets (Node, fora do bundle) |
+
+## A experiência 3D — orquestrador e filiações
+
+`useAnimalsExperience` instancia as quatro filiações, fia o estado entre elas e devolve uma API plana. Não tem regra própria além do fio.
+
+| Composable | Dono de | O que **não** sabe |
+|---|---|---|
+| `useThreeScene` | renderer, câmera, luzes, sombra de chão, loop, descarte | o que é um animal, o que é scroll |
+| `useModelLoader` | `LoadingManager`, `GLTFLoader`, progresso do carregamento | o que é uma cena |
+| `useScrollProgress` | listener de scroll, teclado, `goTo` | o que é Three |
+| `useAnimalStage` | atores, mixers, coreografia, paleta, câmera por quadro | de onde veio o progresso |
+
+Cada uma registra a própria limpeza. Quem quer o quadro se inscreve em `scene.onFrame(cb)`.
+
+## Duas regras não-negociáveis de performance
+
+1. **Nenhum objeto do Three em `ref()`.** Um proxy reativo sobre o grafo da cena custa caro a cada quadro e não serve para nada. Use variável de closure ou `shallowRef`.
+2. **O estado contínuo do scroll não é reativo.** `useScrollProgress` expõe `progress` como objeto mutável comum porque quem o lê é o loop de render. Só `index` — que muda oito vezes na página inteira — é `ref`. Tornar `t` reativo re-renderizaria a página dezenas de vezes por segundo sem nada mudar na tela.
+
+## Enquadramento — por que não é só uma escala
+
+Os modelos vêm em escalas que não conversam (2,7 a 15 unidades de altura) e com proporções muito diferentes (o tiranossauro tem 30 unidades de comprimento). `src/utils/fitModel.js` resolve:
+
+- `modelFit` enquadra pela **pegada projetada** — a caixa delimitadora girada em torno de Y, exigindo caber na largura *e* na altura do palco. Enquadrar só pela altura faz bicho comprido avançar na direção da câmera e estourar o quadro por perspectiva.
+- `presence` (0 a 1) é **quanto do palco o animal reivindica**, não um multiplicador livre: acima de 1 quebraria o enquadramento que a função existe para garantir.
+- `cameraDistance` recalcula a distância a partir do `fov` e do **aspect**. Sem isso o enquadramento só funciona na proporção em que foi calibrado, e em retrato o animal sai pelas laterais.
+
+`pnpm models:inspect` é o gate: aplica o mesmo `modelFit`, amostra o clipe inteiro (a pose de repouso não é a maior) e **falha** se algum animal estourar largura, altura ou teto. Roda no CI.
+
+## Modelos 3D — pipeline
+
+Os `.glb` de `public/models/` são versionados mas **não são os originais**. `pnpm models:fetch` lê `scripts/models.manifest.mjs`, baixa da Poly Pizza (espelho CC0 do Quaternius) e poda os clipes que a cena não usa, renomeando os que sobram para `Idle` e `Move`.
+
+A poda leva o conjunto de 5,5 MB para 1,9 MB: os packs trazem de 6 a 26 clipes por modelo (`Death`, `Attack`, `Eating`, e metade duplicada com prefixo de armature) e animação é ~70% do peso do arquivo.
+
+**Acrescentar um animal** = entrada em `models.manifest.mjs` + objeto em `src/data/animals.js` + `pnpm models:fetch && pnpm models:inspect`.
+
+Evite modelos com **textura embutida**: destoam do resto (que é vertex color), pesam muito mais e não carregam fora do navegador, o que cega o `models:inspect`.
 
 ## Prefixo de persistência
 
-Nenhuma chave persistida — não há uso de `localStorage`/`sessionStorage` no `src/`.
+`animals_` — hoje só `animals_ui` (tema), gravado por `useAppTheme`. Nada mais toca `localStorage`.
 
-Ao introduzir a primeira, defina aqui o prefixo do projeto derivado (ex.: `@meuApp:`) antes de espalhar chaves soltas.
+## Caminho de asset e a base do Vite
 
-## Autenticação / `api.js`
+O site vive em `https://gabriellopesweber.github.io/animals/`, então `vite.config.js` tem `base: '/animals/'`.
 
-Não há `src/services/api.js` — o projeto não consome API própria.
+**Caminho absoluto de asset quebra em produção.** `src/data/animals.js` guarda caminho relativo (`models/fox.glb`) e `useModelLoader` resolve com `import.meta.env.BASE_URL`. O teste de dados garante que ninguém escreva `/models/...`.
 
 ## Defaults de componentes (`src/plugins/vuetify.js`)
 
@@ -40,57 +92,33 @@ Não há `src/services/api.js` — o projeto não consome API própria.
 |---|---|
 | `VCard` | `rounded: 'xl'` |
 | `VBtn` | `rounded: 'lg'` |
-| `VTextField` | `rounded: 'lg', density: 'comfortable'` |
-| `VAutocomplete` | `rounded: 'lg', density: 'comfortable'` |
-| `VNumberInput` | `rounded: 'lg', density: 'comfortable'` |
+| `VTextField` / `VAutocomplete` / `VNumberInput` | `rounded: 'lg', density: 'comfortable'` |
 
-Registro **global** de `components`/`directives` (`import * as`) — qualquer componente Vuetify pode ser usado no template sem import. Isso anula o auto-import do `vite-plugin-vuetify` (que segue no `vite.config.js` pelos estilos e pelo `transformAssetUrls`) e leva o bundle inteiro do Vuetify: é conveniência de kit, e trocar por auto-import é uma otimização legítima no projeto derivado.
+Temas `dark` (padrão) e `light`, ambos com paleta própria. A paleta do **palco 3D** é outra coisa: mora em `src/data/animals.js`, uma por animal, e a versão diurna é derivada puxando a noturna para o branco — não há paleta duplicada.
 
-**Tema:** só `light`, e sem paleta própria — as cores são as padrão do Vuetify. `theme.themes.light.fonts` define Poppins para `body` e `heading`, mas **nenhuma fonte é carregada** (o `index.html` não tem `<link>` para o Google Fonts nem `@font-face`): na prática cai no `sans-serif`. Ao derivar um projeto, ou carregue a Poppins ou troque o valor — não é para copiar o descasamento adiante.
-
-Cor hardcoded continua proibida (`shared/vuetify.md`): use `rgb(var(--v-theme-*))` ou as classes do tema, mesmo com um tema só.
+Cor hardcoded continua proibida no CSS (`shared/vuetify.md`): usar `rgb(var(--v-theme-*))`. Dentro da cena Three, cor vem da paleta do animal.
 
 ## i18n
 
-O projeto **não usa vue-i18n**: texto direto no template é o correto aqui.
-
-O que existe é o **locale do Vuetify** fixado em `pt` (`locale: { locale: 'pt', messages: { pt } }`) — isso traduz só os textos internos dos componentes Vuetify (paginação, data picker, "no data available"), não o conteúdo do app. O `index.html` declara `lang="pt-BR"`.
-
-Internacionalizar é decisão de produto, com custo de manutenção permanente. Não instalar vue-i18n nem criar `src/locales/` por conta própria — proponha, se fizer sentido.
+O projeto **não usa vue-i18n**: texto em pt-BR direto no template é o correto aqui. Internacionalizar é decisão de produto, com custo permanente — proponha, não instale por conta própria.
 
 ## Scripts
 
 | Script | O que faz |
 |---|---|
-| `pnpm dev` | `vite --mode development` |
-| `pnpm build-dev` | `vite build --mode development` |
-| `pnpm build-release` | `vite build --mode release` |
-| `pnpm build-prod` | `vite build --mode production` |
-| `pnpm preview` | `vite preview` |
-| `pnpm rules:sync` | `npx -y github:gabriellopesweber/vue-claude-rules#v1.4.1 sync` |
-| `pnpm rules:check` | `npx -y github:gabriellopesweber/vue-claude-rules#v1.4.1 sync --check` |
-| `pnpm rules:dist` | `npx -y github:gabriellopesweber/vue-claude-rules#v1.4.1 build --standalone --out dist-claude/.claude` |
+| `pnpm dev` | Servidor de desenvolvimento (ESLint via `vite-plugin-checker`) |
+| `pnpm build` | Build de produção |
+| `pnpm preview` | Serve o build — é como se valida o `base` |
+| `pnpm lint` / `lint:fix` | ESLint sobre `src` **e** `scripts` |
+| `pnpm test` / `test:watch` | Vitest |
+| `pnpm models:fetch` | Rebaixa e poda os `.glb` |
+| `pnpm models:inspect` | Gate de enquadramento |
+| `pnpm rules:sync` / `rules:check` | Regras compartilhadas |
 
-Não há script `lint`, apesar de existir `eslint.config.js` (flat config, `eslint-plugin-vue` + `eslint-plugin-vuetify`). O lint roda **em tempo de build/dev**, via `vite-plugin-checker`, e só quando `mode === 'development'` — ou seja, `pnpm dev` e `pnpm build-dev`; `build-release` e `build-prod` **não lintam**. Para rodar avulso: `npx eslint "./src/**/*.{js,vue}"`.
-
-## Estrutura e roteamento
-
-| Caminho | Papel |
-|---|---|
-| `src/main.js` | Entrada: monta o app com o plugin do Vuetify e o router |
-| `src/App.vue` | Shell: `v-app` > `v-main` > `router-view` com `v-scroll-x-transition` (`mode="out-in"`) entre rotas |
-| `src/router/index.js` | `createWebHistory`; rota `home` em `/` e catch-all `/:pathMatch(.*)*` redirecionando para `/` |
-| `src/views/` | Uma view por rota — hoje só `HomeView.vue` (tela de boas-vindas do kit) |
-| `src/plugins/vuetify.js` | `createVuetify`: tema, locale e defaults |
-
-Alias `@` → `src/` (definido em `vite.config.js` **e** no `jsconfig.json`). Use `@/...` em import de módulo do projeto; mexeu em um, mexa no outro.
-
-Não há `src/components/` nem `src/composables/` ainda — criar a pasta é o primeiro passo de quem for extrair algo (ver `catalog-ui.md`).
+Adoção do vue-claude-rules mantida em **modo distribuição** (`npx` com tag fixa, sem devDependency) mesmo o projeto não sendo distribuído: as regras são ferramenta de autoria, não dependência de build, e uma devDependency `github:` faria todo `pnpm install --frozen-lockfile` do CI pagar por ela. Por isso não há `rules:dist` — não empacotamos entrega.
 
 ## Testes e CI
 
-**Não há suíte de teste** — por isso o profile é `minimal` e a regra de testes não é carregada.
+Vitest cobre o que é **puro**: `src/utils/*` e os helpers de persistência de `useAppTheme`, mais um teste de contrato sobre `src/data/animals.js` (ids únicos, capítulos contíguos, paleta válida, `.glb` presente em `public/models`). Three e componentes não são testados — é topo da pirâmide, sem retorno aqui.
 
-**Não há CI**: o repositório não tem `.github/workflows/`. Nenhum gate automático roda em push ou PR; a verificação acontece na máquina de quem desenvolve (`vite-plugin-checker` no `dev`, `pnpm rules:check` para as regras).
-
-Não crie a primeira suíte, o config nem job de CI por conta própria. Adotar testes é decisão do dono do projeto, com custo de manutenção real — proponha antes.
+**O gate roda no CI**, não em script de build: `.github/workflows/pages.yml`, push em `main` → `lint` → `test` → `models:inspect` → `build` → GitHub Pages.

@@ -3,22 +3,54 @@
 > Inventário local. Regras de *como/quando*: `.claude/rules/shared/dry.md`.
 > **Atualizar no mesmo PR** que muda o código correspondente.
 
+O catálogo é curto de propósito: a página tem uma tela só e quase toda a
+expressividade está na cena 3D, não em componentes de UI. Antes de criar um
+componente novo, confirme que ele não é na verdade um ajuste de `useAnimalStage`
+ou de `src/data/animals.js`.
+
 ## `src/components/ui/`
 
-**Vazio de propósito.** A pasta `src/components/` ainda nem existe: este repositório é o boilerplate (ver `stack.md`), e componente de exemplo aqui vira lastro em todo projeto derivado. Registre o primeiro **no mesmo commit** que o criar.
+### `ThemeToggleBtn`
+Botão flutuante que alterna claro/escuro. Sem props — usa `useAppTheme` por
+dentro. Já está montado na `HomeView`; não instanciar de novo.
 
-O critério para um componente morar aqui: o padrão de UI aparece em 2+ lugares, ou o bloco é complexo o bastante para poluir a view. Uso único e simples fica na própria view.
+## `src/components/experience/`
 
-Para cada componente, registre uma linha do que faz e quando usar, mais props/emits/v-model. Quem lê precisa decidir, só por essa linha, se reusa ou cria outro.
+Todos são **apresentacionais**: recebem props e emitem eventos, sem acessar a
+cena nem o scroll. Quem os alimenta é `useAnimalsExperience`, pela `HomeView`.
 
-## Componentes Vuetify
+### `IntroOverlay`
+Tela de abertura sobre a cena, com título, barra de progresso real do
+carregamento e o botão "Explorar".
+Props: `progress` (0–1), `ready`, `failed` · Emite: `start`
 
-Todos estão registrados globalmente (`import * as components` em `src/plugins/vuetify.js`) — não há import a fazer no `.vue`, e não existe wrapper local de nenhum deles. Antes de criar um componente, verifique se o Vuetify já resolve; os defaults de arredondamento/densidade já vêm aplicados por `defaults` (ver `stack.md`).
+### `AnimalCard`
+A legenda de um animal: capítulo, nome, nome científico, habitat e curiosidades.
+Props: `animal`, `active`
 
-## Views
+**São todos renderizados e empilhados em posição fixa**, com só o ativo visível.
+Não trocar por renderizar apenas o atual: as legendas já foram ancoradas às
+seções uma vez e sumiam durante metade da rolagem — justo quando a transição
+entre os dois animais acontece.
 
-| View | Rota | O que é |
-|---|---|---|
-| `src/views/HomeView.vue` | `/` (`home`) | Tela de boas-vindas do kit: ícone `mdi-vuetify` centralizado e título. É placeholder — o projeto derivado substitui o conteúdo, não acumula em cima. |
+### `AnimalNav`
+Pontos laterais para pular direto para um animal.
+Props: `animals`, `index` · Emite: `go` (índice)
 
-O shell (`v-app`/`v-main` e a transição entre rotas) mora em `src/App.vue`; a view não repete essa estrutura, começa direto no `v-container`.
+### `ScrollHint`
+Dica "role para continuar", visível só no primeiro animal. Sem props.
+Some no mobile, onde só brigaria por espaço com a legenda.
+
+### `WebGLFallback`
+Aviso para navegador sem WebGL. Sem props.
+O conteúdo textual **nunca** depende do canvas — a página continua legível.
+
+## Onde mexer para mudar o que se vê
+
+| Quero mudar | Mexo em |
+|---|---|
+| Quais animais, ordem, texto, cor do ambiente | `src/data/animals.js` |
+| Como o animal entra e sai, câmera, luz | `src/composables/experience/useAnimalStage.js` |
+| Tamanho/enquadramento de um animal | `presence`, `lift`, `rotationY` no dado — nunca escala fixa no código |
+| Ritmo da transição | o `damp` em `useAnimalStage.sync` e o easing em `src/utils/easing.js` |
+| Tipografia e cor do texto | os componentes de `experience/` + tema em `src/plugins/vuetify.js` |
