@@ -45,9 +45,13 @@ describe('animals data', () => {
     expect(animal.palette.accent).toMatch(HEX)
   })
 
-  it.each(each)('%s stays within a sane presence range', (_id, animal) => {
+  it.each(each)('%s claims a valid share of the stage', (_id, animal) => {
     expect(animal.presence).toBeGreaterThan(0.5)
-    expect(animal.presence).toBeLessThan(2)
+    expect(animal.presence).toBeLessThanOrEqual(1)
+  })
+
+  it.each(each)('%s is turned side-on enough to be framed by its length', (_id, animal) => {
+    expect(Math.abs(animal.rotationY)).toBeGreaterThan(0.7)
   })
 })
 

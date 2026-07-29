@@ -15,6 +15,8 @@ export const models = [
   { id: 'stag', uuid: 'a9c69fbc-bf7c-4585-9a49-a82e0be1ac6b', clips: { Idle: 'Idle', Gallop: 'Move' } },
   { id: 'horse', uuid: 'd37dbc87-ca61-4b2c-a2da-d2f0c4240bef', clips: { Idle: 'Idle', Gallop: 'Move' } },
   { id: 'alpaca', uuid: '444228bb-745d-49b2-89ef-cc12805deaa8', clips: { Idle: 'Idle', Gallop: 'Move' } },
+  // Há um tubarão mais realista (840dac4f), mas ele vem com textura embutida:
+  // 4x o peso e destoa do resto, que é todo vertex color.
   { id: 'shark', uuid: 'fdcb48e0-c02a-431d-a648-6a3b11e54f82', clips: { Swimming_Normal: 'Idle', Swimming_Fast: 'Move' } },
   { id: 'dolphin', uuid: 'fcea284f-cafc-4be1-a701-2a0fd811ad5c', clips: { Swim: 'Idle' } },
   { id: 'trex', uuid: '34eed102-48f0-43dd-bc6f-ef7a6dfddfbb', clips: { TRex_Idle: 'Idle', TRex_Run: 'Move' } },
