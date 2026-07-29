@@ -4,3 +4,6 @@ export const easeInOutCubic = (t) =>
 export const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3)
 
 export const easeInCubic = (t) => t * t * t
+
+/** Acelera como a cúbica, mas sem o começo quase parado dela. */
+export const easeInQuad = (t) => t * t
