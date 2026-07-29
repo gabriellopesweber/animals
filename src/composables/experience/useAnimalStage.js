@@ -112,7 +112,15 @@ export const useAnimalStage = ({ scene, camera, lights, animals, reducedMotion, 
         node.castShadow = true
         node.frustumCulled = false
         const list = Array.isArray(node.material) ? node.material : [node.material]
-        list.forEach((material) => material && materials.add(material))
+        list.forEach((material) => {
+          if (!material) return
+          // Piso de rugosidade: os modelos vêm de packs diferentes e alguns
+          // chegam envernizados, com brilho de plástico no meio de um elenco
+          // fosco. Aqui todo mundo reflete a luz do mesmo jeito.
+          if (material.roughness !== undefined) material.roughness = Math.max(material.roughness, 0.72)
+          if (material.metalness !== undefined) material.metalness = Math.min(material.metalness, 0.05)
+          materials.add(material)
+        })
       })
 
       const pivot = new Group()

@@ -15,6 +15,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals } from '../src/data/animals.js'
 import { modelFit, STAGE } from '../src/utils/fitModel.js'
 
+import { stripTextures } from './glb.mjs'
+
 /** Quantos instantes do clipe amostrar: a pose de repouso não é a maior. */
 const SAMPLES = 24
 
@@ -35,17 +37,10 @@ console.log('animal     bruto (l x a x p)        escala   largura   altura   top
 let overflow = 0
 
 for (const animal of animals) {
-  let gltf
-  try {
-    gltf = await parse(await readFile(join(ROOT, 'public', animal.model)))
-  } catch (error) {
-    // Modelo com textura embutida não carrega fora do navegador (o GLTFLoader
-    // precisa de DOM para decodificar a imagem). Não é motivo para derrubar o
-    // relatório dos outros.
-    console.log(`${animal.id.padEnd(10)} não verificável: ${error.message ?? error}`)
-    continue
-  }
-
+  // Sem as texturas: o GLTFLoader precisa de DOM para decodificar imagem e
+  // explodiria em Node. Textura não muda geometria nem esqueleto, então a
+  // caixa delimitadora é a mesma.
+  const gltf = await parse(stripTextures(await readFile(join(ROOT, 'public', animal.model))))
   const model = gltf.scene
 
   const mixer = new AnimationMixer(model)
