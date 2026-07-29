@@ -54,6 +54,11 @@ const emit = defineEmits(['go'])
   background: rgba(var(--v-theme-on-background), 0.55);
 }
 
+.nav__dot:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 4px;
+}
+
 .nav__dot--active {
   background: rgb(var(--v-theme-primary));
   transform: scale(1.45);

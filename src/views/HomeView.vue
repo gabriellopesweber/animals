@@ -98,8 +98,8 @@ const {
 /* No tema claro o palco é pastel: escurecer as bordas sujaria em vez de dar contraste. */
 :global(.v-theme--light) .stage__vignette {
   background:
-    radial-gradient(ellipse at 62% 45%, transparent 42%, rgba(255, 255, 255, 0.4) 100%),
-    linear-gradient(to top, rgba(255, 255, 255, 0.6), transparent 45%);
+    radial-gradient(ellipse at 62% 45%, transparent 42%, rgba(255, 255, 255, 0.22) 100%),
+    linear-gradient(to top, rgba(255, 255, 255, 0.45), transparent 45%);
 }
 
 .stage__scroll {

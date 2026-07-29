@@ -38,3 +38,32 @@ export const modelFit = (
 
   return { scale, offsetY: lift - minY * scale }
 }
+
+/**
+ * A que distância a câmera precisa estar para o palco inteiro caber.
+ *
+ * Sem isto o enquadramento só funciona na proporção em que foi calibrado: num
+ * celular em retrato o campo de visão horizontal encolhe e o animal, que cabia
+ * folgado no desktop, sai pelas laterais.
+ */
+export const cameraDistance = ({ fov, aspect, margin }) => {
+  const half = Math.tan((fov * Math.PI) / 360)
+  const safeAspect = Math.max(aspect, 0.1)
+
+  // Em retrato quem limita é a largura e sobra altura de sobra — folga demais
+  // só deixaria o animal pequeno no meio de um vazio.
+  margin ??= safeAspect < 1 ? 1.05 : 1.18
+
+  return Math.max(
+    (STAGE.height * margin) / 2 / half,
+    (STAGE.width * margin) / 2 / (half * safeAspect),
+  )
+}
+
+/**
+ * Onde a câmera mira, em altura.
+ *
+ * Em retrato a legenda ocupa a parte de baixo da tela, então a mira desce para
+ * o animal subir no quadro e os dois pararem de disputar o mesmo espaço.
+ */
+export const cameraLookY = (aspect) => (aspect < 1 ? 0.45 : 1.15)

@@ -1,4 +1,4 @@
-import { modelFit, STAGE } from '@/utils/fitModel'
+import { cameraDistance, cameraLookY, modelFit, STAGE } from '@/utils/fitModel'
 
 import { describe, expect, it } from 'vitest'
 
@@ -83,5 +83,43 @@ describe('modelFit', () => {
 
     expect(Number.isFinite(scale)).toBe(true)
     expect(4 * scale).toBeCloseTo(STAGE.height)
+  })
+})
+
+/** Metade da altura visível a uma dada distância, para uma câmera em perspectiva. */
+const halfViewHeight = (fov, distance) => Math.tan((fov * Math.PI) / 360) * distance
+
+describe('cameraDistance', () => {
+  const fov = 38
+
+  it.each([
+    ['desktop widescreen', 1.9],
+    ['tablet', 1.33],
+    ['quadrado', 1],
+    ['celular em retrato', 0.46],
+    ['retrato estreito', 0.3],
+  ])('fits the whole stage on %s', (_name, aspect) => {
+    const distance = cameraDistance({ fov, aspect })
+    const visibleHeight = halfViewHeight(fov, distance) * 2
+
+    expect(visibleHeight).toBeGreaterThanOrEqual(STAGE.height)
+    expect(visibleHeight * aspect).toBeGreaterThanOrEqual(STAGE.width)
+  })
+
+  it('backs away as the viewport gets narrower', () => {
+    const wide = cameraDistance({ fov, aspect: 1.9 })
+    const narrow = cameraDistance({ fov, aspect: 0.46 })
+
+    expect(narrow).toBeGreaterThan(wide)
+  })
+
+  it('does not blow up on a zero-width viewport', () => {
+    expect(Number.isFinite(cameraDistance({ fov, aspect: 0 }))).toBe(true)
+  })
+})
+
+describe('cameraLookY', () => {
+  it('aims lower in portrait so the caption and the animal stop competing', () => {
+    expect(cameraLookY(0.46)).toBeLessThan(cameraLookY(1.9))
   })
 })

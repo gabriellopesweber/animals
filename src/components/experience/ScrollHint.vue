@@ -49,4 +49,11 @@ import { mdiChevronDown } from '@mdi/js'
     animation: none;
   }
 }
+
+/* Em retrato a legenda já ocupa o rodapé — a dica só brigaria por espaço. */
+@media (max-width: 600px) {
+  .hint {
+    display: none;
+  }
+}
 </style>
