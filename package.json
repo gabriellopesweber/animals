@@ -15,8 +15,8 @@
     "test:watch": "vitest",
     "models:fetch": "node scripts/fetch-models.mjs",
     "models:inspect": "node scripts/inspect-models.mjs",
-    "rules:sync": "npx -y github:gabriellopesweber/vue-claude-rules#v1.6.0 sync",
-    "rules:check": "npx -y github:gabriellopesweber/vue-claude-rules#v1.6.0 sync --check"
+    "rules:sync": "npx -y github:gabriellopesweber/vue-claude-rules#v1.8.0 sync",
+    "rules:check": "npx -y github:gabriellopesweber/vue-claude-rules#v1.8.0 sync --check"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",
