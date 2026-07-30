@@ -17,10 +17,11 @@ Site de **página única** em Vue 3 + Vuetify 4 + Three.js: um canvas fixo em te
 | Criar/editar componentes `.vue`, props, emits, template | `.claude/rules/shared/vue.md` | `.claude/rules/project/catalog-ui.md` |
 | Reutilização de UI, evitar duplicação, extrair componentes | `.claude/rules/shared/dry.md` | `.claude/rules/project/catalog-ui.md` |
 | Cores, tokens de tema, layout mobile, componentes Vuetify | `.claude/rules/shared/vuetify.md` | `.claude/rules/project/stack.md` |
+| Escrever/editar testes (Vitest), localização dos `.test`, mocks | `.claude/rules/shared/tests.md` | `.claude/rules/project/stack.md` |
 | Adotar uma primitiva que a regra exige (`useAsync`, toast…) | `.claude/rules/shared/scaffold.md` | `.claude/rules/project/stack.md` |
-| **Cena 3D, scroll, transição, câmera, modelos, testes** | — | `.claude/rules/project/stack.md` |
+| **Cena 3D, scroll, transição, câmera, modelos** | — | `.claude/rules/project/stack.md` |
 
-> Profile `minimal` — as regras fora dele não são carregadas de propósito, porque este projeto não pratica o que elas exigem (sem HTTP, sem formulário, sem i18n).
+> Regras em uso: `vue`, `dry`, `vuetify`, `tests`. As demais **não** são carregadas de propósito — este projeto não pratica o que elas exigem (sem HTTP, sem estado global, sem i18n). Catálogo completo e como mudar a seleção (`claudeRules.rules` no `package.json`): `npx vue-claude-rules list`.
 
 ## Regras universais (sempre aplicar)
 - Sempre `<script setup>` — sem Options API, sem `export default {}`
